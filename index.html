@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Comparatore prezzi gommoni</title>
+  <style>
+    body{font-family:Inter,Arial,sans-serif;margin:0;background:#f5f7fb;color:#122033}
+    .wrap{max-width:1120px;margin:0 auto;padding:32px 20px 60px}
+    .hero{display:flex;justify-content:space-between;gap:24px;align-items:end;margin-bottom:28px}
+    h1{font-size:42px;line-height:1.0;margin:0 0 12px}
+    .muted{color:#5d6b7c;line-height:1.6}.small{font-size:13px}
+    .filters,.cards,.compare{display:grid;gap:16px}.filters{grid-template-columns:repeat(4,minmax(0,1fr));margin:24px 0}
+    .card,.panel{background:#fff;border:1px solid #d9e1ea;border-radius:18px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.04)}
+    .cards{grid-template-columns:repeat(3,minmax(0,1fr))}label{font-size:13px;font-weight:700;display:block;margin-bottom:8px}
+    input,select,button{width:100%;padding:12px;border-radius:12px;border:1px solid #ccd7e3;font-size:15px}
+    button{background:#16324f;color:#fff;font-weight:700;cursor:pointer}.ghost{background:#fff;color:#16324f}
+    .price{font-size:30px;font-weight:800;margin:10px 0}.badge{display:inline-block;padding:6px 10px;border-radius:999px;background:#edf2f7;font-size:12px;font-weight:700;margin-right:6px;margin-bottom:6px}
+    .compare{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:28px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:10px;border-bottom:1px solid #e6edf4;text-align:left;font-size:14px}
+    .topline{display:flex;justify-content:space-between;align-items:center;gap:12px}.notice{margin-top:16px;padding:14px 16px;border-radius:14px;background:#eef4ff;border:1px solid #d7e4ff;color:#24446a}
+    @media (max-width:900px){.filters,.cards,.compare,.hero{grid-template-columns:1fr;display:grid}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <div class="muted">Demo pubblica · frontend comparatore</div>
+        <h1>Comparatore prezzi per gommoni</h1>
+        <div class="muted">Prima versione raggiungibile dall’esterno. Questa è la demo frontend pubblica su GitHub Pages: usa un dataset seed dimostrativo, mentre il backend vero resta nel progetto privato.</div>
+      </div>
+      <div class="panel" style="min-width:280px">
+        <div><strong id="count">-</strong> offerte demo</div>
+        <div class="muted small" style="margin-top:8px">Usa filtri per regione, area, prezzo massimo e patente. Puoi confrontare fino a 2 offerte.</div>
+      </div>
+    </div>
+
+    <div class="notice">
+      <strong>Nota:</strong> questa è la versione frontend pubblica. Il backend Express e la repo completa restano privati. Qui sopra gira una demo con dati seed, utile per valutare UX, struttura e logica di confronto.
+    </div>
+
+    <div class="filters panel">
+      <div>
+        <label>Regione</label>
+        <select id="region"><option value="">Tutte</option><option>Sardegna</option><option>Liguria</option><option>Toscana</option><option>Campania</option><option>Puglia</option><option>Sicilia</option></select>
+      </div>
+      <div>
+        <label>Area / località</label>
+        <input id="area" placeholder="es. Palau" />
+      </div>
+      <div>
+        <label>Prezzo max al giorno</label>
+        <input id="maxPrice" type="number" placeholder="es. 250" />
+      </div>
+      <div>
+        <label>Patente</label>
+        <select id="license"><option value="">Tutte</option><option value="no">Senza patente</option><option value="yes">Con patente</option></select>
+      </div>
+      <div style="grid-column:1/-1"><button id="apply">Aggiorna risultati</button></div>
+    </div>
+
+    <div class="topline"><h2>Risultati</h2><div class="muted">Seleziona fino a 2 offerte</div></div>
+    <div id="cards" class="cards"></div>
+
+    <div class="topline" style="margin-top:32px"><h2>Confronto</h2></div>
+    <div id="compare" class="compare"></div>
+  </div>
+
+  <script src="./demo-data.js"></script>
+  <script>
+    const allBoats = window.GOMMONE_DATA || [];
+    const state = { selected: [] };
+    function applyFilters() {
+      const region = document.getElementById('region').value;
+      const area = document.getElementById('area').value.toLowerCase();
+      const maxPrice = Number(document.getElementById('maxPrice').value || 0);
+      const license = document.getElementById('license').value;
+      let rows = [...allBoats];
+      if (region) rows = rows.filter(b => b.region === region);
+      if (area) rows = rows.filter(b => b.area.toLowerCase().includes(area));
+      if (maxPrice) rows = rows.filter(b => b.dayPrice <= maxPrice);
+      if (license === 'yes') rows = rows.filter(b => b.license === true);
+      if (license === 'no') rows = rows.filter(b => b.license === false);
+      rows.sort((a,b) => a.dayPrice - b.dayPrice);
+      document.getElementById('count').textContent = rows.length;
+      renderCards(rows);
+      renderCompare();
+    }
+    function renderCards(rows) {
+      document.getElementById('cards').innerHTML = rows.map(item => `
+        <div class="card">
+          <div class="muted">${item.region} · ${item.area}</div>
+          <h3>${item.operator}</h3>
+          <div class="price">€${item.dayPrice}/giorno</div>
+          <div>
+            <span class="badge">${item.length} m</span>
+            <span class="badge">${item.hp} cv</span>
+            <span class="badge">${item.seats} posti</span>
+            <span class="badge">${item.license ? 'patente' : 'senza patente'}</span>
+          </div>
+          <div class="muted" style="margin:12px 0 16px">Skipper: ${item.skipper ? 'disponibile' : 'non previsto'}.</div>
+          <button onclick="toggleCompare(${item.id})">${state.selected.includes(item.id) ? 'Rimuovi dal confronto' : 'Confronta'}</button>
+        </div>
+      `).join('');
+    }
+    function renderCompare() {
+      const box = document.getElementById('compare');
+      if (!state.selected.length) { box.innerHTML = '<div class="panel muted">Nessuna offerta selezionata.</div>'; return; }
+      const items = allBoats.filter(b => state.selected.includes(b.id));
+      box.innerHTML = items.map(item => `
+        <div class="panel">
+          <div class="muted">${item.region} · ${item.area}</div>
+          <h3>${item.operator}</h3>
+          <table>
+            <tr><th>Prezzo/giorno</th><td>€${item.dayPrice}</td></tr>
+            <tr><th>Lunghezza</th><td>${item.length} m</td></tr>
+            <tr><th>Motore</th><td>${item.hp} cv</td></tr>
+            <tr><th>Posti</th><td>${item.seats}</td></tr>
+            <tr><th>Patente</th><td>${item.license ? 'Sì' : 'No'}</td></tr>
+            <tr><th>Skipper</th><td>${item.skipper ? 'Sì' : 'No'}</td></tr>
+          </table>
+        </div>
+      `).join('');
+    }
+    window.toggleCompare = function(id) {
+      if (state.selected.includes(id)) state.selected = state.selected.filter(x => x !== id);
+      else if (state.selected.length < 2) state.selected.push(id);
+      applyFilters();
+    };
+    document.getElementById('apply').addEventListener('click', applyFilters);
+    applyFilters();
+  </script>
+</body>
+</html>
